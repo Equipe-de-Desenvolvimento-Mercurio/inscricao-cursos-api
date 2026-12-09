@@ -1,13 +1,34 @@
 import express from "express";
-import * as CourseService from "../Service/CourseService.js"
+import * as CourseService from "../Service/CourseService.js";
 
 const CourseController = express.Router();
 
 CourseController.get("/", async (req, res) => {
-    return res.json(await CourseService.buscarTodosCursosAbertos())
+    try {
+        const cursos = await CourseService.buscarTodosCursosAbertos();
+        return res.json(cursos);
+        
+    } catch (error) {
+        return res.status(error.status).json({
+            code: error.code,
+            error: error.message
+        });
+    }
 });
 CourseController.get("/all", async (req, res) => {
-    return res.json(await CourseService.buscarTodosCursos())
+    try {
+        if (req.query.search && req.query.search.trim() !== "") {
+            const courses = await CourseService.pesquisarPorCursos(req.query.search);
+            return res.json(courses);
+        }
+        return res.json(await CourseService.buscarTodosCursos())
+
+    } catch (error) {
+        return res.status(error.status).json({
+            code: error.code,
+            error: error.message
+        });
+    }
 });
 
 CourseController.post("/", async (req, res) => {
@@ -17,6 +38,31 @@ CourseController.post("/", async (req, res) => {
         
     } catch (error) {
         return res.status(400).json({
+            error: error.message
+        });
+    }
+})
+
+CourseController.get("/:id", async (req, res) => {
+    try {
+        const curso = await CourseService.buscarCursoPorId(req.params.id);
+        return res.json(curso);
+    } catch (error) {
+        return res.status(error.status).json({
+            code: error.code,
+            error: error.message
+        });
+    }
+    
+})
+CourseController.put("/:id", async (req, res) => {
+    try {
+        const curso = await CourseService.atualizarCurso(req.params.id, req.body);
+        return res.status(200);
+
+    } catch (error) {
+        return res.status(error.status).json({
+            code: error.code,
             error: error.message
         });
     }
