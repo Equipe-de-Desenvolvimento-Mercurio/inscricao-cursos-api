@@ -3,15 +3,15 @@ import "dotenv/config";
 import courseController from "./Controller/CourseController.js";
 
 const PORT = process.env.PORT
-const ADMIN_PATH = "/api/v1/admin";
-const PUBLIC_PATH = "/api/v1/public";
+const PATH = "/api/v1";
 
 const app = express();
 
-app.use(PUBLIC_PATH + "/course", courseController)
+app.use(express.json());
+app.use(PATH + "/course", courseController)
 
 
 
-app.listen(PORT, () => {
+app.listen(PORT || 3000, () => {
     console.log("1.. 2.. 3.. Estamos no ar!!");
 })

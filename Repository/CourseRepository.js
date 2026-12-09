@@ -1,11 +1,20 @@
 import pool from "../Config/database.js";
 
+export async function pesquisarCursos(search){
+    const response = await pool.query("SELECT * FROM cursos WHERE nome ILIKE $1 OR descricao ILIKE $1 ORDER BY nome ASC", [`%${search}%`])
+    return response;
+}
+
 export async function buscarTodosCursosAbertos() {
-    const response = await pool.query("SELECT * FROM cursos WHERE status = 'aberto'  ORDER BY nome ASC")
+    const response = await pool.query("SELECT * FROM cursos WHERE status = 'aberto' ORDER BY nome ASC")
+    return response;
+}
+export async function buscarTodosCursos() {
+    const response = await pool.query("SELECT * FROM cursos ORDER BY nome ASC")
     return response;
 }
 
 export async function cadastrarCurso(curso_data){
-    const response = await pool.query("INSERT INTO cursos (nome, descricao, dias_semana, horario_inicio, horario_fim, carga_horaria, local, vagas, slug) values ($1, $2, $3, $4, $5, $6, $7, $8, slug) RETURNING curso_id", curso_data);
+    const response = await pool.query("INSERT INTO cursos (nome, descricao, dias_semana, horario_inicio, horario_fim, carga_horaria, local, vagas, slug) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id", [curso_data.nome, curso_data.descricao, curso_data.dias_semana, curso_data.horario_inicio, curso_data.horario_fim, curso_data.carga_horaria, curso_data.local, curso_data.vagas, curso_data.slug]);
     return response
 }
