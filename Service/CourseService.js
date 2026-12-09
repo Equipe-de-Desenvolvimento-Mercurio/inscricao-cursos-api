@@ -89,6 +89,19 @@ export async function atualizarCurso(id, curso_data){
 
 }
 
+export async function atualizarStatusCurso(id, status){
+    const CURSOS_ENUM = ['aberto', 'lotado', 'encerrado'];
+    if (!CURSOS_ENUM.includes(status)){
+        throw new BadRequest("Status inválido");
+    }
+    const curso = await CourseRepository.buscarCursoPorId(id);
+    if (curso.rowCount == 0){
+        throw new NotFound("Curso não encontrado");
+    }
+    const atualizar = await CourseRepository.atualizarStatusCurso(id, status);
+    return;
+}
+
 function criarSlug(nome) {
     return String(nome)
         .replace(/\s+/g, "-")

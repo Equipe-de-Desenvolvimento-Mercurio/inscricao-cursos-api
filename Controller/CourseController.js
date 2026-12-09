@@ -69,5 +69,19 @@ CourseController.put("/:id", async (req, res) => {
         });
     }
 })
+CourseController.patch("/:id/status", async (req, res) => {
+    try {
+        const curso = await CourseService.atualizarStatusCurso(req.params.id, req.body.status);
+        return res.status(200).json({
+            sucess: true,
+            message: `Status do curso atualizado para ${req.body.status}`
+        });
+    } catch (error) {
+        return res.status(error.status || 500).json({
+            code: error.code || "INTERNAL_SERVER_ERROR",
+            error: error.message || "Erro interno"
+        });
+    }
+})
 
 export default CourseController

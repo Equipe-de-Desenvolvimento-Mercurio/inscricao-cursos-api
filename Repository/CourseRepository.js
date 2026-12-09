@@ -27,3 +27,7 @@ export async function atualizarCurso(id, curso_data){
     const response = await pool.query("UPDATE cursos SET nome = $1, descricao = $2, dias_semana = $3, horario_inicio = $4, horario_fim = $5, carga_horaria = $6, local = $7, vagas = $8 WHERE id = $9", [curso_data.nome, curso_data.descricao, curso_data.dias_semana, curso_data.horario_inicio, curso_data.horario_fim, curso_data.carga_horaria, curso_data.local, curso_data.vagas, id]);
     return response
 }
+export async function atualizarStatusCurso(id, status){
+    const response = await pool.query("UPDATE cursos SET status = $1 WHERE id = $2", [status, id]);
+    return response
+}       
