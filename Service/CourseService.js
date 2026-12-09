@@ -77,13 +77,14 @@ export async function atualizarCurso(id, curso_data){
     if (Curso.safeParse(curso_data).success == false){
         throw new BadRequest("Dados do curso inválidos");
     }
-
+    console.log("==============")
     const curso = await CourseRepository.buscarCursoPorId(id);
     if (curso.rowCount == 0){
         throw new NotFound("Curso não encontrado");
     }
-
-    const atualizar = CourseRepository.atualizarCurso(id, curso_data);
+    console.log("==================");
+    
+    const atualizar = await CourseRepository.atualizarCurso(id, curso_data);
     return;
 
 }

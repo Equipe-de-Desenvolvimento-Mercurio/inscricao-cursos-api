@@ -58,7 +58,9 @@ CourseController.get("/:id", async (req, res) => {
 CourseController.put("/:id", async (req, res) => {
     try {
         const curso = await CourseService.atualizarCurso(req.params.id, req.body);
-        return res.status(200);
+        return res.status(200).json({
+            sucess: true
+        });
 
     } catch (error) {
         return res.status(error.status).json({
