@@ -36,3 +36,8 @@ export async function deletarCurso(id){
     const response = await pool.query("DELETE FROM cursos WHERE id = $1", [id]);
     return response
 }
+
+export async function buscarCursoPorSlug(slug){
+    const response = await pool.query("SELECT * FROM cursos WHERE slug = $1 and status = 'aberto'", [slug]);
+    return response;
+}

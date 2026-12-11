@@ -103,4 +103,17 @@ CourseController.delete("/:id", async (req, res) => {
     
 })
 
+CourseController.get("/slug/:slug", async (req, res) => {
+    try {
+        console.log("Slug recebido:", req.params.slug);
+        const curso = await CourseService.buscarCursoPorSlug(req.params.slug);
+        return res.json(curso);
+    } catch (error) {
+        return res.status(error.status || 500).json({
+            code: error.code || "INTERNAL_SERVER_ERROR",
+            error: error.message || "Erro interno"
+        });
+    }
+})
+
 export default CourseController

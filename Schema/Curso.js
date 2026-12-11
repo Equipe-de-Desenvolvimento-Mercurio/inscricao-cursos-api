@@ -28,4 +28,4 @@ const Curso = z.object({
     vagas: z.int({ error: "O número de vagas deve ser um número inteiro" })
 });
 
-export default Curso;
+export default Curso;   

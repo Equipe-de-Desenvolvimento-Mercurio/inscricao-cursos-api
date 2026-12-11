@@ -109,6 +109,13 @@ export async function deletarCurso(id) {
     const deletar = await CourseRepository.deletarCurso(id);
     return deletar;
 }
+export async function buscarCursoPorSlug(slug) {
+    const curso = await CourseRepository.buscarCursoPorSlug(slug);
+    if (curso.rowCount == 0){
+        throw new NotFound("Curso não encontrado");
+    }
+    return cursosResponse(curso.rows[0]);
+}
 
 function criarSlug(nome) {
     return String(nome)
