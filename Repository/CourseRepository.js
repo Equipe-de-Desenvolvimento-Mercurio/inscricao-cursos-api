@@ -31,3 +31,8 @@ export async function atualizarStatusCurso(id, status){
     const response = await pool.query("UPDATE cursos SET status = $1 WHERE id = $2", [status, id]);
     return response
 }       
+
+export async function deletarCurso(id){
+    const response = await pool.query("DELETE FROM cursos WHERE id = $1", [id]);
+    return response
+}

@@ -84,4 +84,23 @@ CourseController.patch("/:id/status", async (req, res) => {
     }
 })
 
+CourseController.delete("/:id", async (req, res) => {
+    try {
+        const { id } = req.params
+        const curso = await CourseService.deletarCurso(id)
+        res.status(200).json({
+            sucess: true,
+            message: "Curso Deletado!!"
+        })
+
+    } catch (error){
+        return res.status(error.status || 500).json({
+            code: error.code || "INTERNAL_SERVER_ERROR",
+            error: error.message || "Erro interno"
+        });
+    }
+
+    
+})
+
 export default CourseController

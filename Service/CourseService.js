@@ -101,6 +101,14 @@ export async function atualizarStatusCurso(id, status){
     const atualizar = await CourseRepository.atualizarStatusCurso(id, status);
     return;
 }
+export async function deletarCurso(id) {
+    const curso = await CourseRepository.buscarCursoPorId(id);
+    if (curso.rowCount == 0){
+            throw new NotFound("Curso não encontrado");
+        }
+    const deletar = await CourseRepository.deletarCurso(id);
+    return deletar;
+}
 
 function criarSlug(nome) {
     return String(nome)
