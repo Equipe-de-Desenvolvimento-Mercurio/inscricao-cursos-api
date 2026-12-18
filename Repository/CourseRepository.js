@@ -41,3 +41,7 @@ export async function buscarCursoPorSlug(slug){
     const response = await pool.query("SELECT * FROM cursos WHERE slug = $1 and status = 'aberto'", [slug]);
     return response;
 }
+export async function buscarCursoPorIdEStatus(id, status){
+    const response = await pool.query("SELECT * FROM cursos WHERE id = $1 and status = $2", [id, status]);
+    return response;
+}
