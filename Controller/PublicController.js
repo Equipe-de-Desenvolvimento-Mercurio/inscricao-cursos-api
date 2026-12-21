@@ -1,5 +1,7 @@
 import express from "express";
 import * as CourseService from "../Service/CourseService.js";
+import * as EventService from "../Service/EventService.js";
+import { limiteEventos } from "../Middleware/limites.js";
 
 // Rotas sem login usadas pela página de inscrição: /api/public/*
 const PublicController = express.Router();
@@ -12,6 +14,11 @@ PublicController.get("/cursos", async (req, res) => {
 
 PublicController.get("/cursos/:slug", async (req, res) => {
     res.json(await CourseService.buscarCursoPublicoPorSlug(req.params.slug));
+});
+
+PublicController.post("/eventos", limiteEventos, async (req, res) => {
+    await EventService.registrarVisita(req.body);
+    res.status(204).end();
 });
 
 export default PublicController;

@@ -1,10 +1,26 @@
-import pool from "../Config/database.js";
+import { query } from "../Config/database.js";
 
-export async function registration(event_data){
-    const event = await pool.query("INSERT INTO eventos_pagina (tipo, curso_id, origem, sessao) values ($1, $2, $3, $4)", ["inscricao", event_data.curso_id, event_data.origem, event_data.sessao])
-    return event;
+/**
+ * Registra uma visita, a menos que a mesma sessão já tenha visitado nos últimos 30 min.
+ * Curso inexistente é gravado como null. Retorna true se gravou.
+ */
+export async function registrarVisita({ curso_id, origem, sessao }) {
+    const { rowCount } = await query(
+        `INSERT INTO eventos_pagina (tipo, curso_id, origem, sessao)
+         SELECT 'visita', (SELECT id FROM cursos WHERE id = $1::int), $2::varchar, $3::varchar
+         WHERE NOT EXISTS (
+             SELECT 1 FROM eventos_pagina
+             WHERE sessao = $3::varchar AND tipo = 'visita' AND criado_em > now() - interval '30 minutes'
+         )`,
+        [curso_id, origem, sessao],
+    );
+    return rowCount > 0;
 }
-export async function visit(event_data){
-    const event = await pool.query("INSERT INTO eventos_pagina (tipo, origem, sessao) values ($1, $2, $3, $4)", ["visita", event_data.origem, event_data.sessao])
-    return event;
+
+/** Evento de inscrição, gravado na mesma transação da inscrição. */
+export async function registrarInscricao(client, { curso_id, origem, sessao }) {
+    await client.query(
+        "INSERT INTO eventos_pagina (tipo, curso_id, origem, sessao) VALUES ('inscricao', $1, $2, $3)",
+        [curso_id, origem, sessao],
+    );
 }
