@@ -1,0 +1,891 @@
+openapi: 3.0.3
+info:
+  title: API — Sistema de Inscrição em Cursos
+  version: 1.0.0
+  description: |
+    API da página pública de inscrição (sem login) e do painel da secretaria (com login).
+
+    **Convenções**
+    - JSON em UTF-8; datas em ISO 8601 com fuso; horários `HH:mm`.
+    - `/api/public/*` sem login; `/api/admin/*` exige sessão (cookie `inscricoes.sid`).
+    - Requisições do front com `credentials: "include"`.
+    - **CSRF:** em `POST`, `PATCH` e `DELETE` de `/api/admin/*`, envie o cabeçalho `X-CSRF-Token`
+      com o token recebido no cabeçalho `X-CSRF-Token` do login, de `GET /api/auth/me` ou em `GET /api/auth/csrf`.
+    - Paginação: `page` (padrão 1) e `pageSize` (padrão 20, máximo 100); resposta `{ data, meta: { page, pageSize, total } }`.
+    - Ordenação: `sort=campo:asc|desc`.
+    - Erros: `{ "error": { "code", "message", "fields"? } }`.
+servers:
+  - url: http://localhost:3000
+    description: Local
+  - url: https://api-inscricoes.colegiomercurio.com.br
+    description: Produção (a confirmar)
+
+tags:
+  - name: Público
+  - name: Autenticação
+  - name: Admin — cursos
+  - name: Admin — inscrições
+  - name: Admin — painel e métricas
+  - name: Admin — usuários
+
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: inscricoes.sid
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    Erro:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, INTERNAL_ERROR]
+            message: { type: string }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+    Meta:
+      type: object
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Pessoa:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+    CursoPublico:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        slug: { type: string }
+        descricao: { type: string, nullable: true }
+        dias_semana: { type: string }
+        horario_inicio: { type: string, example: "14:00" }
+        horario_fim: { type: string, example: "15:30" }
+        carga_horaria: { type: integer, nullable: true }
+        local: { type: string }
+        vagas_restantes: { type: integer, nullable: true, description: "null = sem limite" }
+    CursoAdmin:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        slug: { type: string }
+        descricao: { type: string, nullable: true }
+        dias_semana: { type: string }
+        horario_inicio: { type: string }
+        horario_fim: { type: string }
+        carga_horaria: { type: integer, nullable: true }
+        local: { type: string }
+        vagas: { type: integer, nullable: true }
+        status: { type: string, enum: [aberto, lotado, encerrado] }
+        inscritos: { type: integer }
+        vagas_restantes: { type: integer, nullable: true }
+        criado_em: { type: string, format: date-time }
+        atualizado_em: { type: string, format: date-time }
+        criado_por: { $ref: "#/components/schemas/Pessoa" }
+        atualizado_por: { $ref: "#/components/schemas/Pessoa" }
+    CursoEntrada:
+      type: object
+      properties:
+        nome: { type: string, minLength: 3, maxLength: 120 }
+        descricao: { type: string, maxLength: 2000, nullable: true }
+        dias_semana: { type: string, maxLength: 80 }
+        horario_inicio: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        horario_fim: { type: string, description: "Maior que horario_inicio" }
+        carga_horaria: { type: integer, minimum: 1, nullable: true }
+        local: { type: string, maxLength: 160 }
+        vagas: { type: integer, minimum: 1, nullable: true, description: "Vazio ou null = sem limite" }
+    Envio:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [pendente, enviado, falhou] }
+        tentativas: { type: integer }
+        erro: { type: string, nullable: true }
+        subscriber_id: { type: string, nullable: true }
+        criado_em: { type: string, format: date-time }
+        enviado_em: { type: string, format: date-time, nullable: true }
+        proxima_tentativa_em: { type: string, format: date-time, nullable: true }
+    InscricaoItem:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        sobrenome: { type: string }
+        telefone: { type: string, example: "5511987654321" }
+        curso: { type: object, properties: { id: { type: integer }, nome: { type: string } } }
+        status: { type: string, enum: [ativa, cancelada] }
+        origem: { type: string, nullable: true }
+        criado_em: { type: string, format: date-time }
+        whatsapp_status: { type: string, nullable: true, enum: [pendente, enviado, falhou] }
+    InscricaoDetalhe:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        sobrenome: { type: string }
+        telefone: { type: string }
+        status: { type: string }
+        origem: { type: string, nullable: true }
+        consentimento_lgpd: { type: boolean }
+        consentimento_em: { type: string, format: date-time }
+        criado_em: { type: string, format: date-time }
+        atualizado_em: { type: string, format: date-time }
+        atualizado_por: { $ref: "#/components/schemas/Pessoa" }
+        curso: { $ref: "#/components/schemas/CursoAdmin" }
+        envios_whatsapp:
+          type: array
+          items: { $ref: "#/components/schemas/Envio" }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        email: { type: string }
+        ativo: { type: boolean }
+        ultimo_login_em: { type: string, format: date-time, nullable: true }
+    Metricas:
+      type: object
+      properties:
+        periodo: { type: object, properties: { de: { type: string, format: date }, ate: { type: string, format: date } } }
+        visitas: { type: integer }
+        sessoes_com_visita: { type: integer }
+        inscricoes: { type: integer }
+        conversao: { type: number, nullable: true, description: "inscrições ÷ sessões com visita, em %; null sem visitas" }
+        por_dia:
+          type: array
+          items: { type: object, properties: { data: { type: string }, visitas: { type: integer }, inscricoes: { type: integer } } }
+        por_hora:
+          type: array
+          items: { type: object, properties: { hora: { type: integer }, inscricoes: { type: integer } } }
+        por_curso:
+          type: array
+          items: { type: object, properties: { curso_id: { type: integer }, nome: { type: string }, inscricoes: { type: integer } } }
+        por_origem:
+          type: array
+          items: { type: object, properties: { origem: { type: string }, visitas: { type: integer }, inscricoes: { type: integer } } }
+        lotacao:
+          type: array
+          items:
+            type: object
+            properties:
+              curso_id: { type: integer }
+              nome: { type: string }
+              abriu_em: { type: string, format: date-time }
+              lotou_em: { type: string, format: date-time }
+              tempo_segundos: { type: integer }
+              tempo: { type: string, example: "2 d 3 h 15 min" }
+
+  responses:
+    Validacao:
+      description: Campo ausente ou inválido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Verifique os campos informados
+              fields: { telefone: "Informe um celular válido com DDD, ex.: (11) 98765-4321" }
+    NaoAutenticado:
+      description: Sem sessão válida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+          example: { error: { code: UNAUTHENTICATED, message: Faça login para continuar } }
+    Proibido:
+      description: Token CSRF ausente/inválido ou usuário inativo
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+          example: { error: { code: FORBIDDEN, message: Token CSRF ausente ou inválido. Recarregue a página. } }
+    NaoEncontrado:
+      description: Registro não existe
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+          example: { error: { code: NOT_FOUND, message: Curso não encontrado } }
+    Limite:
+      description: Limite de requisições excedido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Erro" }
+          example: { error: { code: RATE_LIMITED, message: Muitas requisições. Tente novamente mais tarde. } }
+
+security:
+  - sessao: []
+    csrf: []
+
+paths:
+  # ------------------------------------------------------------ Público
+  /api/public/cursos:
+    get:
+      tags: [Público]
+      summary: Cursos abertos (seletor do formulário)
+      security: []
+      responses:
+        "200":
+          description: Lista ordenada por nome (vazia se não houver curso aberto). Cache de 60 s.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CursoPublico" } }
+              example:
+                - id: 1
+                  nome: Robótica Educacional
+                  slug: robotica-educacional
+                  descricao: Montagem e programação de robôs
+                  dias_semana: Terças e Quintas
+                  horario_inicio: "14:00"
+                  horario_fim: "15:30"
+                  carga_horaria: 40
+                  local: Laboratório de Tecnologia, Bloco B
+                  vagas_restantes: 12
+
+  /api/public/cursos/{slug}:
+    get:
+      tags: [Público]
+      summary: Detalhe de um curso pelo slug
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string }, example: robotica-educacional }
+      responses:
+        "200":
+          description: Curso, inclusive lotado ou encerrado (o front mostra o aviso)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/CursoPublico"
+                  - type: object
+                    properties: { status: { type: string, enum: [aberto, lotado, encerrado] } }
+              example:
+                id: 1
+                nome: Robótica Educacional
+                slug: robotica-educacional
+                descricao: null
+                dias_semana: Terças e Quintas
+                horario_inicio: "14:00"
+                horario_fim: "15:30"
+                carga_horaria: null
+                local: Laboratório de Tecnologia, Bloco B
+                vagas_restantes: 0
+                status: lotado
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+
+  /api/public/inscricoes:
+    post:
+      tags: [Público]
+      summary: Cria a inscrição e enfileira a confirmação por WhatsApp
+      description: |
+        Limite de 10 por IP a cada 10 min. O captcha é validado antes de gravar.
+        O telefone é normalizado para 55 + DDD + 9 + 8 dígitos. Origem fora da lista vira `outro`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [curso_id, nome, sobrenome, telefone, consentimento_lgpd, captcha_token]
+              properties:
+                curso_id: { type: integer }
+                nome: { type: string, minLength: 2, maxLength: 80 }
+                sobrenome: { type: string, minLength: 2, maxLength: 120 }
+                telefone: { type: string }
+                consentimento_lgpd: { type: boolean, enum: [true] }
+                origem: { type: string, enum: [whatsapp, instagram, cartaz, site, outro] }
+                captcha_token: { type: string }
+                sessao: { type: string, maxLength: 64 }
+            example:
+              curso_id: 1
+              nome: Maria
+              sobrenome: da Silva
+              telefone: "(11) 98765-4321"
+              consentimento_lgpd: true
+              origem: instagram
+              captcha_token: "0.AbCdEf..."
+              sessao: 7f3c2a9e-1b4d-4e8a-9c1f-2d3e4f5a6b7c
+      responses:
+        "201":
+          description: Comprovante (sem telefone)
+          content:
+            application/json:
+              example:
+                id: 42
+                nome: Maria
+                curso:
+                  nome: Robótica Educacional
+                  dias_semana: Terças e Quintas
+                  horario_inicio: "14:00"
+                  horario_fim: "15:30"
+                  local: Laboratório de Tecnologia, Bloco B
+                criado_em: "2026-12-21T13:05:12.345Z"
+        "400": { $ref: "#/components/responses/Validacao" }
+        "409":
+          description: Já inscrito, curso lotado ou encerrado
+          content:
+            application/json:
+              examples:
+                duplicada: { value: { error: { code: CONFLICT, message: Você já está inscrito neste curso } } }
+                lotado: { value: { error: { code: CONFLICT, message: Este curso está lotado. Não há mais vagas disponíveis. } } }
+        "429": { $ref: "#/components/responses/Limite" }
+
+  /api/public/eventos:
+    post:
+      tags: [Público]
+      summary: Registra uma visita (métricas)
+      description: Sem IP, user agent ou dado pessoal. Mesma sessão em menos de 30 min é ignorada.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, sessao]
+              properties:
+                tipo: { type: string, enum: [visita] }
+                curso_id: { type: integer }
+                origem: { type: string }
+                sessao: { type: string, maxLength: 64 }
+            example: { tipo: visita, curso_id: 1, origem: whatsapp, sessao: 7f3c2a9e-1b4d-4e8a-9c1f-2d3e4f5a6b7c }
+      responses:
+        "204": { description: Registrado ou ignorado }
+        "400": { $ref: "#/components/responses/Validacao" }
+
+  # ------------------------------------------------------------ Autenticação
+  /api/auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Login da equipe
+      description: 5 tentativas sem sucesso por e-mail + IP a cada 15 min. Devolve o token CSRF no cabeçalho `X-CSRF-Token`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { email: secretaria@colegiomercurio.com.br, senha: "minha-senha-segura" }
+      responses:
+        "200":
+          description: Logado; cookie de sessão criado
+          headers:
+            X-CSRF-Token: { schema: { type: string } }
+            Set-Cookie: { schema: { type: string }, example: "inscricoes.sid=s%3A...; Path=/; HttpOnly; Secure; SameSite=None" }
+          content:
+            application/json:
+              example: { id: 1, nome: Secretaria, email: secretaria@colegiomercurio.com.br }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401":
+          description: Credenciais inválidas
+          content:
+            application/json:
+              example: { error: { code: UNAUTHENTICATED, message: E-mail ou senha incorretos } }
+        "403":
+          description: Usuário desativado
+          content:
+            application/json:
+              example: { error: { code: FORBIDDEN, message: Usuário desativado. Fale com a secretaria. } }
+        "429": { $ref: "#/components/responses/Limite" }
+
+  /api/auth/logout:
+    post:
+      tags: [Autenticação]
+      summary: Encerra a sessão
+      security: []
+      responses:
+        "204": { description: Sessão encerrada (também sem sessão ativa) }
+
+  /api/auth/me:
+    get:
+      tags: [Autenticação]
+      summary: Usuário da sessão
+      security: [{ sessao: [] }]
+      responses:
+        "200":
+          description: Logado
+          headers:
+            X-CSRF-Token: { schema: { type: string } }
+          content:
+            application/json:
+              example: { id: 1, nome: Secretaria, email: secretaria@colegiomercurio.com.br }
+        "401": { $ref: "#/components/responses/NaoAutenticado" }
+
+  /api/auth/csrf:
+    get:
+      tags: [Autenticação]
+      summary: Token CSRF da sessão
+      security: [{ sessao: [] }]
+      responses:
+        "200":
+          description: Token
+          content:
+            application/json:
+              example: { csrf_token: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 }
+        "401": { $ref: "#/components/responses/NaoAutenticado" }
+
+  # ------------------------------------------------------------ Admin — cursos
+  /api/admin/cursos:
+    get:
+      tags: [Admin — cursos]
+      summary: Lista cursos
+      parameters:
+        - { name: busca, in: query, schema: { type: string }, description: "Nome, sem diferenciar acentos e maiúsculas" }
+        - { name: status, in: query, schema: { type: string, enum: [aberto, lotado, encerrado] } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: sort, in: query, schema: { type: string, default: "nome:asc" }, description: "nome | status | criado_em | inscritos" }
+      responses:
+        "200":
+          description: Página de cursos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CursoAdmin" } }
+                  meta: { $ref: "#/components/schemas/Meta" }
+              example:
+                data:
+                  - id: 1
+                    nome: Robótica Educacional
+                    slug: robotica-educacional
+                    descricao: Montagem e programação de robôs
+                    dias_semana: Terças e Quintas
+                    horario_inicio: "14:00"
+                    horario_fim: "15:30"
+                    carga_horaria: 40
+                    local: Laboratório de Tecnologia, Bloco B
+                    vagas: 20
+                    status: aberto
+                    inscritos: 8
+                    vagas_restantes: 12
+                    criado_em: "2026-12-01T12:00:00.000Z"
+                    atualizado_em: "2026-12-10T15:30:00.000Z"
+                meta: { page: 1, pageSize: 20, total: 1 }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "401": { $ref: "#/components/responses/NaoAutenticado" }
+    post:
+      tags: [Admin — cursos]
+      summary: Cria curso (status aberto, slug gerado)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/CursoEntrada"
+                - required: [nome, dias_semana, horario_inicio, horario_fim, local]
+            example:
+              nome: Robótica Educacional
+              descricao: Montagem e programação de robôs
+              dias_semana: Terças e Quintas
+              horario_inicio: "14:00"
+              horario_fim: "15:30"
+              carga_horaria: 40
+              local: Laboratório de Tecnologia, Bloco B
+              vagas: 20
+      responses:
+        "201":
+          description: Curso criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CursoAdmin" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "403": { $ref: "#/components/responses/Proibido" }
+
+  /api/admin/cursos/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Admin — cursos]
+      summary: Detalhe do curso (com quem criou e editou)
+      responses:
+        "200":
+          description: Curso
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CursoAdmin" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    patch:
+      tags: [Admin — cursos]
+      summary: Edita campos do curso
+      description: O slug não muda. Vagas abaixo dos inscritos ativos → 409. Aumentar vagas reabre curso lotado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CursoEntrada" }
+            example: { vagas: 25, local: Laboratório 2 }
+      responses:
+        "200":
+          description: Curso atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CursoAdmin" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Vagas abaixo dos inscritos
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: "O curso tem 8 inscrito(s) ativo(s); as vagas não podem ficar abaixo disso." } }
+    delete:
+      tags: [Admin — cursos]
+      summary: Exclui curso sem inscrições
+      responses:
+        "204": { description: Excluído }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Curso com inscrições
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Este curso tem inscritos e não pode ser excluído. Encerre o curso. } }
+
+  /api/admin/cursos/{id}/status:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Admin — cursos]
+      summary: Muda o status (botão de um clique)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { status: encerrado }
+      responses:
+        "200":
+          description: Curso atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CursoAdmin" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Reabrir sem vagas sobrando
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Não há vagas sobrando. Aumente o número de vagas antes de reabrir o curso. } }
+
+  /api/admin/cursos/{id}/lista-presenca:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Admin — cursos]
+      summary: Lista de presença (inscrições ativas, ordem alfabética)
+      parameters:
+        - { name: formato, in: query, schema: { type: string, enum: [pdf, xlsx, csv], default: pdf } }
+        - { name: incluir_telefone, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Arquivo `lista-presenca-<slug>-<AAAA-MM-DD>.<ext>`
+          headers:
+            Content-Disposition: { schema: { type: string }, example: "attachment; filename=lista-presenca-robotica-educacional-2026-12-21.pdf" }
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } }
+            text/csv:
+              example: "Nº;Nome completo;Assinatura\r\n1;Maria da Silva;\r\n"
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+
+  # ------------------------------------------------------------ Admin — inscrições
+  /api/admin/inscricoes:
+    get:
+      tags: [Admin — inscrições]
+      summary: Lista inscrições
+      parameters:
+        - { name: busca, in: query, schema: { type: string }, description: "Nome, sobrenome ou parte do telefone" }
+        - { name: curso_id, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string, enum: [ativa, cancelada] } }
+        - { name: de, in: query, schema: { type: string, format: date }, example: "2026-12-01" }
+        - { name: ate, in: query, schema: { type: string, format: date }, example: "2026-12-31" }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: sort, in: query, schema: { type: string, default: "criado_em:desc" }, description: "criado_em | nome | sobrenome | status | curso" }
+      responses:
+        "200":
+          description: Página de inscrições
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/InscricaoItem" } }
+                  meta: { $ref: "#/components/schemas/Meta" }
+              example:
+                data:
+                  - id: 42
+                    nome: Maria
+                    sobrenome: da Silva
+                    telefone: "5511987654321"
+                    curso: { id: 1, nome: Robótica Educacional }
+                    status: ativa
+                    origem: instagram
+                    criado_em: "2026-12-21T13:05:12.345Z"
+                    whatsapp_status: enviado
+                meta: { page: 1, pageSize: 20, total: 1 }
+        "400": { $ref: "#/components/responses/Validacao" }
+
+  /api/admin/inscricoes/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      tags: [Admin — inscrições]
+      summary: Detalhe (pop-up) com curso e histórico de envios
+      responses:
+        "200":
+          description: Inscrição
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InscricaoDetalhe" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    patch:
+      tags: [Admin — inscrições]
+      summary: Edita nome, sobrenome, telefone ou curso
+      description: |
+        Trocar de curso exige vaga no destino e respeita a duplicidade. Para mover para curso
+        lotado, encerrado ou sem vaga, envie `forcar: true`. A troca atualiza o status dos dois cursos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { curso_id: 3, forcar: false }
+      responses:
+        "200":
+          description: Inscrição atualizada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InscricaoDetalhe" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Duplicidade ou destino sem vaga
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: "O curso de destino está lotado. Para mover mesmo assim, envie forcar: true." } }
+    delete:
+      tags: [Admin — inscrições]
+      summary: Apaga a inscrição e os envios (LGPD)
+      responses:
+        "204": { description: Apagada }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+
+  /api/admin/inscricoes/{id}/cancelar:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Admin — inscrições]
+      summary: Cancela e libera a vaga
+      responses:
+        "200":
+          description: Inscrição cancelada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InscricaoDetalhe" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Já cancelada
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Esta inscrição já está cancelada. } }
+
+  /api/admin/inscricoes/{id}/reenviar-whatsapp:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      tags: [Admin — inscrições]
+      summary: Cria um novo envio pendente
+      responses:
+        "202":
+          description: Envio criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Envio" }
+              example:
+                id: 77
+                status: pendente
+                tentativas: 0
+                erro: null
+                subscriber_id: null
+                criado_em: "2026-12-21T13:20:00.000Z"
+                enviado_em: null
+                proxima_tentativa_em: "2026-12-21T13:20:00.000Z"
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Inscrição não está ativa
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Só é possível reenviar a confirmação de uma inscrição ativa. } }
+        "429":
+          description: Menos de 5 min desde o último envio
+          content:
+            application/json:
+              example: { error: { code: RATE_LIMITED, message: Aguarde 5 minutos entre um envio e outro para a mesma inscrição. } }
+
+  # ------------------------------------------------------------ Admin — painel e métricas
+  /api/admin/dashboard:
+    get:
+      tags: [Admin — painel e métricas]
+      summary: Números da tela inicial
+      responses:
+        "200":
+          description: Dashboard
+          content:
+            application/json:
+              example:
+                total_inscritos: 128
+                inscritos_hoje: 6
+                cursos_por_status: { aberto: 5, lotado: 2, encerrado: 1 }
+                por_curso:
+                  - { id: 1, nome: Robótica Educacional, status: lotado, inscritos: 20, vagas: 20, vagas_restantes: 0 }
+                ultimas_inscricoes:
+                  - { id: 42, nome: Maria, sobrenome: da Silva, status: ativa, curso: { id: 1, nome: Robótica Educacional }, criado_em: "2026-12-21T13:05:12.345Z" }
+                envios_com_falha: 1
+
+  /api/admin/metricas:
+    get:
+      tags: [Admin — painel e métricas]
+      summary: Métricas do período
+      parameters:
+        - { name: de, in: query, schema: { type: string, format: date }, description: "Padrão: 6 dias antes de ate" }
+        - { name: ate, in: query, schema: { type: string, format: date }, description: "Padrão: hoje (America/Sao_Paulo)" }
+      responses:
+        "200":
+          description: Métricas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Metricas" }
+              example:
+                periodo: { de: "2026-12-07", ate: "2026-12-13" }
+                visitas: 340
+                sessoes_com_visita: 290
+                inscricoes: 58
+                conversao: 20
+                por_dia: [{ data: "2026-12-07", visitas: 40, inscricoes: 9 }]
+                por_hora: [{ hora: 0, inscricoes: 0 }]
+                por_curso: [{ curso_id: 1, nome: Robótica Educacional, inscricoes: 20 }]
+                por_origem: [{ origem: whatsapp, visitas: 200, inscricoes: 40 }]
+                lotacao: [{ curso_id: 1, nome: Robótica Educacional, abriu_em: "2026-12-01T13:00:00.000Z", lotou_em: "2026-12-09T15:30:00.000Z", tempo_segundos: 700200, tempo: "8 d 2 h 30 min" }]
+        "400": { $ref: "#/components/responses/Validacao" }
+
+  /api/admin/relatorios/semanal:
+    get:
+      tags: [Admin — painel e métricas]
+      summary: Relatório semanal (segunda a domingo)
+      parameters:
+        - { name: semana, in: query, schema: { type: string, pattern: "^\\d{4}-W\\d{2}$" }, example: "2026-W50", description: "Padrão: semana anterior" }
+        - { name: formato, in: query, schema: { type: string, enum: [json, pdf], default: json } }
+      responses:
+        "200":
+          description: Mesmo conteúdo de /metricas + semana e destaques (ou PDF)
+          content:
+            application/json:
+              example:
+                semana: 2026-W50
+                periodo: { de: "2026-12-07", ate: "2026-12-13" }
+                visitas: 340
+                sessoes_com_visita: 290
+                inscricoes: 58
+                conversao: 20
+                destaques:
+                  dia_pico: { data: "2026-12-10", visitas: 80, inscricoes: 17, dia_semana: quinta }
+                  curso_mais_procurado: { curso_id: 1, nome: Robótica Educacional, inscricoes: 20 }
+                  canal_principal: { origem: whatsapp, visitas: 200, inscricoes: 40 }
+            application/pdf: { schema: { type: string, format: binary } }
+        "400": { $ref: "#/components/responses/Validacao" }
+
+  # ------------------------------------------------------------ Admin — usuários
+  /api/admin/usuarios:
+    get:
+      tags: [Admin — usuários]
+      summary: Lista a equipe
+      responses:
+        "200":
+          description: Usuários
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Usuario" } }
+              example:
+                - { id: 1, nome: Secretaria, email: secretaria@colegiomercurio.com.br, ativo: true, ultimo_login_em: "2026-12-21T12:00:00.000Z" }
+    post:
+      tags: [Admin — usuários]
+      summary: Cria usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { nome: Ana Coordenação, email: ana@colegiomercurio.com.br, senha: "pelo-menos-10" }
+      responses:
+        "201":
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usuario" }
+        "400": { $ref: "#/components/responses/Validacao" }
+        "409":
+          description: E-mail repetido
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Já existe um usuário com este e-mail. } }
+
+  /api/admin/usuarios/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      tags: [Admin — usuários]
+      summary: Edita nome, e-mail ou ativo
+      description: Não pode desativar a si mesmo nem o último ativo. Desativar encerra as sessões do usuário.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { ativo: false }
+      responses:
+        "200":
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usuario" }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409":
+          description: Regra violada
+          content:
+            application/json:
+              example: { error: { code: CONFLICT, message: Você não pode desativar o seu próprio usuário. } }
+
+  /api/admin/usuarios/me/senha:
+    patch:
+      tags: [Admin — usuários]
+      summary: Troca a própria senha
+      description: Encerra as outras sessões do usuário.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example: { senha_atual: "senha-antiga-123", nova_senha: "senha-nova-456" }
+      responses:
+        "204": { description: Senha alterada }
+        "400": { $ref: "#/components/responses/Validacao" }
