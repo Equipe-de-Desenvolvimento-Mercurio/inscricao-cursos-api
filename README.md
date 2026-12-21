@@ -29,8 +29,8 @@ npm run dev                 # sobe em http://localhost:3000 com recarga automát
 | `BOTCONVERSA_API_KEY` | Chave da API do Bot Conversa (aceita o nome antigo `WHATSAPP_TOKEN`) |
 | `BOTCONVERSA_FLOW_ID` | Fluxo da mensagem de confirmação (aceita `WHATSAPP_FLOW_ID`) |
 | `BOTCONVERSA_FIELD_*_ID` | IDs dos campos personalizados do contato: `ALUNO_NOME`, `CURSO_NOME`, `CURSO_DIAS`, `CURSO_HORARIO_INICIO`, `CURSO_HORARIO_FIM`, `CURSO_LOCAL` (aceita os nomes `WHATSAPP_CUSTOM_FIELD_*`) |
-| `CAPTCHA_SECRET` | Chave secreta do captcha. Obrigatória em produção; fora dela, sem a chave, o captcha é ignorado |
-| `CAPTCHA_PROVIDER` | `turnstile` (padrão) ou `recaptcha` |
+| `CAPTCHA_SECRET` | Chave secreta do captcha. Obrigatória em produção (exceto com `CAPTCHA_PROVIDER=none`); fora dela, sem a chave, o captcha é ignorado |
+| `CAPTCHA_PROVIDER` | `turnstile` (padrão), `recaptcha` ou `none` (captcha desligado: qualquer `captcha_token` não vazio é aceito) |
 | `TZ` | `America/Sao_Paulo` (é o padrão se ficar vazio) |
 | `NODE_ENV` | `production` liga cookie `Secure` + `SameSite=None`, HTTPS obrigatório e as checagens de variáveis |
 | `PORT` | Porta (padrão 3000) |

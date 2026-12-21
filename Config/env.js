@@ -77,18 +77,20 @@ export function validarAmbiente() {
     if (isProd) {
         if (!env.sessionSecret) faltando.push("SESSION_SECRET");
         if (env.frontOrigins.length === 0) faltando.push("FRONT_ORIGIN");
-        if (!env.captcha.secret) faltando.push("CAPTCHA_SECRET");
+        if (env.captcha.provider !== "none" && !env.captcha.secret) faltando.push("CAPTCHA_SECRET");
     }
     if (faltando.length) {
         throw new Error(`Variáveis de ambiente obrigatórias ausentes: ${faltando.join(", ")}`);
     }
-    if (!["turnstile", "recaptcha"].includes(env.captcha.provider)) {
-        throw new Error("CAPTCHA_PROVIDER deve ser 'turnstile' ou 'recaptcha'");
+    if (!["turnstile", "recaptcha", "none"].includes(env.captcha.provider)) {
+        throw new Error("CAPTCHA_PROVIDER deve ser 'turnstile', 'recaptcha' ou 'none'");
     }
     if (!env.botconversa.apiKey || !env.botconversa.flowId) {
         console.warn("[config] BOTCONVERSA_API_KEY/BOTCONVERSA_FLOW_ID ausentes: os envios de WhatsApp ficarão pendentes.");
     }
-    if (!env.captcha.secret) {
+    if (env.captcha.provider === "none") {
+        console.warn("[config] CAPTCHA_PROVIDER=none: captcha desativado, qualquer captcha_token é aceito.");
+    } else if (!env.captcha.secret) {
         console.warn("[config] CAPTCHA_SECRET ausente: captcha desativado (somente fora de produção).");
     }
 }

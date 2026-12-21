@@ -8,9 +8,12 @@ const URLS = {
 
 /**
  * Valida o token do captcha no servidor (Cloudflare Turnstile ou Google reCAPTCHA,
- * conforme CAPTCHA_PROVIDER). Sem CAPTCHA_SECRET, só passa fora de produção.
+ * conforme CAPTCHA_PROVIDER). Com CAPTCHA_PROVIDER=none o captcha fica desligado e
+ * qualquer token é aceito. Sem CAPTCHA_SECRET, só passa fora de produção.
  */
 export async function verificarCaptcha(token, ip) {
+    if (env.captcha.provider === "none") return;
+
     if (!env.captcha.secret) {
         if (env.isProd) throw new Error("CAPTCHA_SECRET não configurado");
         return;
