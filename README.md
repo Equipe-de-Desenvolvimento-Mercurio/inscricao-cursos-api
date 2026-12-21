@@ -3,7 +3,7 @@
 API do Colégio Mercúrio para a página pública de inscrição (sem login) e o painel da secretaria (com login).
 Node + Express 5, PostgreSQL (Neon) e confirmação por WhatsApp via Bot Conversa.
 
-A referência completa dos endpoints, com exemplos, está em [docs/openapi.yaml](docs/openapi.yaml). Ela pode ser importada no Postman (*Import → File*) ou no Insomnia.
+A referência completa dos endpoints, com exemplos, está em [docs/openapi.yaml](docs/openapi.yaml). Ela pode ser importada no Postman (*Import → File*) ou no Insomnia. Para quem vai integrar o front, o passo a passo de cada tela está em [docs/FRONTEND.md](docs/FRONTEND.md).
 
 ## Como rodar localmente
 
