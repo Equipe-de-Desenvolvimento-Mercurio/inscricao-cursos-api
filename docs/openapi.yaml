@@ -17,8 +17,8 @@ info:
 servers:
   - url: http://localhost:3000
     description: Local
-  - url: https://api-inscricoes.colegiomercurio.com.br
-    description: Produção (a confirmar)
+  - url: https://backend.colegiomercurio.com.br
+    description: Produção
 
 tags:
   - name: Público

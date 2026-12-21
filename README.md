@@ -100,7 +100,7 @@ docs/openapi.yaml        referência da API
 
 ## Pendências (do documento)
 
-- Base URL final da API e onde ela vai rodar.
+- ~~Base URL final da API~~: `https://backend.colegiomercurio.com.br` (Railway).
 - Texto do modelo de mensagem e aprovação na Meta.
 - Serviço de captcha (`CAPTCHA_PROVIDER`: Turnstile ou reCAPTCHA).
 - Se o cancelamento pela secretaria também deve avisar o aluno por WhatsApp.

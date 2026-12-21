@@ -24,7 +24,7 @@ Este guia mostra como a página pública de inscrição e o painel da secretaria
 | Item | Valor |
 | --- | --- |
 | Base URL local | `http://localhost:3000` |
-| Base URL produção | `https://api-inscricoes.colegiomercurio.com.br` (a confirmar) |
+| Base URL produção | `https://backend.colegiomercurio.com.br` |
 | Origem do front liberada | `https://cursos.colegiomercurio.com.br` (variável `FRONT_ORIGIN` da API) |
 
 Para desenvolver localmente, a API já libera `http://localhost:5173` e `http://localhost:3000`. Se o seu front roda em outra porta, peça para incluí-la em `FRONT_ORIGIN`.
