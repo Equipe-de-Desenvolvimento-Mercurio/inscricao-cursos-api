@@ -1,19 +1,22 @@
-import express from 'express';
-import "dotenv/config";
-import courseController from "./Controller/CourseController.js";
-import registrationController from "./Controller/RegistrationController.js";
+import { env, validarAmbiente } from "./Config/env.js";
+import pool from "./Config/database.js";
+import { criarApp } from "./app.js";
 
-const PORT = process.env.PORT
-const PATH = "/api/v1";
+validarAmbiente();
 
-const app = express();
+const app = criarApp();
+const server = app.listen(env.port, () => {
+    console.log(`API de inscrições no ar na porta ${env.port} (${env.nodeEnv})`);
+});
 
-app.use(express.json());
-app.use(PATH + "/course", courseController)
-app.use(PATH + "/registration", registrationController)
+async function encerrar(sinal) {
+    console.log(`${sinal} recebido, encerrando...`);
+    server.close(async () => {
+        await pool.end();
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+}
 
-
-
-app.listen(PORT || 3000, () => {
-    console.log("1.. 2.. 3.. Estamos no ar!!");
-})
+process.on("SIGTERM", () => encerrar("SIGTERM"));
+process.on("SIGINT", () => encerrar("SIGINT"));
