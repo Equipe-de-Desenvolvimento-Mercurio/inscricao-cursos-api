@@ -18,3 +18,11 @@ export const limiteEventos = limite({
     max: 60,
     mensagem: "Muitas requisições. Tente novamente em instantes.",
 });
+
+/** POST /api/public/inscricoes: 10 por IP a cada 10 min. */
+export const limiteInscricoes = limite({
+    minutos: 10,
+    max: Number(process.env.LIMITE_INSCRICOES_POR_IP || 10),
+    mensagem: "Muitas inscrições deste dispositivo. Tente novamente em alguns minutos.",
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
+});

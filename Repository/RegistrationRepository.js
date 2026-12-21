@@ -1,24 +1,50 @@
-import pool  from "../Config/database.js";
+import { query } from "../Config/database.js";
 
-export async function cadastrarInscricao(inscricao_data){
-    const response = await pool.query("INSERT INTO inscricoes (nome , sobrenome, telefone ,curso_id, lgpd, origem) values ($1, $2, $3, $4, $5, $6) RETURNING id", [inscricao_data.nome, inscricao_data.sobrenome, inscricao_data.telefone, inscricao_data.curso_id, inscricao_data.lgpd, inscricao_data.origem]);
-    return response
-}
-export async function buscarInscricaoPorId(id) {
-    const response = await pool.query("SELECT * FROM inscricoes WHERE id = $1", [id])
-    return response;
-}
-export async function buscarInscricaoPorCurso(curso_id) {
-    const response = await pool.query("SELECT * FROM inscricoes WHERE curso_id = $1", [curso_id])
-    return response;
-}
-export async function buscarInscricaoPorCursoEEmailETelefone(curso_id, email, telefone) {
-    const response = await pool.query("SELECT * FROM inscricoes WHERE curso_id = $1 AND telefone = $2", [curso_id, telefone]);
-    return response;
+export const INDICE_DUPLICIDADE = "uq_inscricao_curso_telefone";
+
+/** Trava a linha do curso até o fim da transação (controle de vagas). */
+export async function travarCurso(client, cursoId) {
+    const { rows } = await client.query("SELECT * FROM cursos WHERE id = $1 FOR UPDATE", [cursoId]);
+    return rows[0] ?? null;
 }
 
-// COntar incrições em um curso 
-export async function contarInscricoesPorCurso(curso_id) {
-    const response = await pool.query("SELECT COUNT(*) FROM inscricoes WHERE curso_id = $1", [curso_id]);
-    return response;
+export async function contarAtivas(client, cursoId) {
+    const { rows } = await client.query(
+        "SELECT COUNT(*)::int AS total FROM inscricoes WHERE curso_id = $1 AND status = 'ativa'",
+        [cursoId],
+    );
+    return rows[0].total;
+}
+
+export async function existeAtiva(client, { cursoId, telefone, ignorarId = null }) {
+    const { rowCount } = await client.query(
+        `SELECT 1 FROM inscricoes
+         WHERE curso_id = $1 AND telefone = $2 AND status = 'ativa' AND ($3::int IS NULL OR id <> $3::int)`,
+        [cursoId, telefone, ignorarId],
+    );
+    return rowCount > 0;
+}
+
+export async function inserir(client, dados) {
+    const { rows } = await client.query(
+        `INSERT INTO inscricoes (curso_id, nome, sobrenome, telefone, consentimento_lgpd, consentimento_em, origem)
+         VALUES ($1, $2, $3, $4, true, now(), $5)
+         RETURNING *`,
+        [dados.curso_id, dados.nome, dados.sobrenome, dados.telefone, dados.origem],
+    );
+    return rows[0];
+}
+
+export async function atualizarStatusCurso(client, cursoId, status, usuarioId) {
+    await client.query(
+        `UPDATE cursos SET status = $2, atualizado_em = now(),
+                atualizado_por = COALESCE($3, atualizado_por)
+         WHERE id = $1`,
+        [cursoId, status, usuarioId ?? null],
+    );
+}
+
+export async function buscarPorId(id) {
+    const { rows } = await query("SELECT * FROM inscricoes WHERE id = $1", [id]);
+    return rows[0] ?? null;
 }
