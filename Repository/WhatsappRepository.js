@@ -77,3 +77,22 @@ export async function registrarFalha(envioId, erro, esperaMinutos, { contarTenta
         [envioId, String(erro).slice(0, 1000), esperaMinutos, contarTentativa ? 1 : 0],
     );
 }
+
+export async function listarPorInscricao(inscricaoId) {
+    const { rows } = await query(
+        "SELECT * FROM envios_whatsapp WHERE inscricao_id = $1 ORDER BY criado_em DESC, id DESC",
+        [inscricaoId],
+    );
+    return rows;
+}
+
+/** Último envio criado nos últimos `minutos` minutos (limite de reenvio). */
+export async function envioRecente(client, inscricaoId, minutos) {
+    const { rows } = await client.query(
+        `SELECT id FROM envios_whatsapp
+         WHERE inscricao_id = $1 AND criado_em > now() - make_interval(mins => $2::int)
+         LIMIT 1`,
+        [inscricaoId, minutos],
+    );
+    return rows[0] ?? null;
+}
