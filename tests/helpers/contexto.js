@@ -6,7 +6,19 @@ import { iniciarBancoDeTeste } from "./pglite.js";
  */
 export async function iniciarContexto(envExtra = {}) {
     const banco = await iniciarBancoDeTeste();
+    // Variáveis vazias valem como "não definidas" e impedem que o .env real
+    // (carregado pelo dotenv) vaze para os testes.
+    const isolamento = Object.fromEntries([
+        "CAPTCHA_SECRET", "CAPTCHA_PROVIDER", "COLEGIO_LOGO_PATH",
+        "WHATSAPP_TOKEN", "WHATSAPP_FLOW_ID", "BOTCONVERSA_API_KEY", "BOTCONVERSA_FLOW_ID", "BOTCONVERSA_BASE_URL",
+        "BOTCONVERSA_FIELD_ALUNO_NOME_ID",
+        ...["NOME", "DIAS", "HORARIO_INICIO", "HORARIO_FIM", "LOCAL"].flatMap((c) => [
+            `BOTCONVERSA_FIELD_CURSO_${c}_ID`, `WHATSAPP_CUSTOM_FIELD_CURSO_${c}_ID`,
+        ]),
+    ].map((nome) => [nome, ""]));
+
     Object.assign(process.env, {
+        ...isolamento,
         NODE_ENV: "test",
         DATABASE_URL: banco.url,
         PG_POOL_MAX: "1",
