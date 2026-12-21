@@ -1,7 +1,7 @@
 {
   "name": "inscricao-cursos-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "API do sistema de inscrição em cursos do Colégio Mercúrio",
   "homepage": "https://github.com/Equipe-de-Desenvolvimento-Mercurio/inscricao-cursos-api#readme",
   "bugs": {
     "url": "https://github.com/Equipe-de-Desenvolvimento-Mercurio/inscricao-cursos-api/issues"
@@ -15,9 +15,12 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "migrate": "node scripts/migrate.js",
+    "seed:admin": "node scripts/seed-admin.js",
+    "test": "node --test --test-concurrency=1 tests/",
+    "e2e:whatsapp": "node scripts/e2e-whatsapp.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -37,5 +40,8 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
