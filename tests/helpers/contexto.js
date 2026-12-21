@@ -104,3 +104,21 @@ export async function criarCursoDireto(pool, dados = {}) {
     );
     return curso;
 }
+
+let usuarios = 0;
+/** Cria um usuário (via script de seed) e devolve um cliente já logado. */
+export async function clienteLogado(ctx, dados = {}) {
+    const { criarAdmin } = await import("../../scripts/seed-admin.js");
+    usuarios++;
+    const credenciais = {
+        nome: `Secretaria ${usuarios}`,
+        email: `secretaria${usuarios}@colegio.test`,
+        senha: "senha-forte-123",
+        ...dados,
+    };
+    const usuario = await criarAdmin(ctx.pool, credenciais);
+    const cliente = ctx.cliente();
+    const res = await cliente.post("/api/auth/login", { email: credenciais.email, senha: credenciais.senha });
+    if (res.status !== 200) throw new Error(`Login falhou: ${res.status}`);
+    return { cliente, usuario, credenciais };
+}

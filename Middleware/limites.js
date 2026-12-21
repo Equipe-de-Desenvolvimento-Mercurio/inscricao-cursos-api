@@ -26,3 +26,12 @@ export const limiteInscricoes = limite({
     mensagem: "Muitas inscrições deste dispositivo. Tente novamente em alguns minutos.",
     keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
+
+/** Login: 5 tentativas sem sucesso por e-mail + IP a cada 15 min. */
+export const limiteLogin = limite({
+    minutos: 15,
+    max: 5,
+    mensagem: "Muitas tentativas de login. Aguarde 15 minutos e tente novamente.",
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${String(req.body?.email ?? "").trim().toLowerCase()}`,
+});

@@ -5,6 +5,9 @@ import { env } from "./Config/env.js";
 import { exigirHttps, registrarRequisicao } from "./Middleware/seguranca.js";
 import { rotaNaoEncontrada, tratarErros } from "./Middleware/erros.js";
 import PublicController from "./Controller/PublicController.js";
+import AuthController from "./Controller/AuthController.js";
+import AdminController from "./Controller/AdminController.js";
+import { sessao } from "./Middleware/sessao.js";
 
 export function criarApp() {
     const app = express();
@@ -27,6 +30,8 @@ export function criarApp() {
     app.use(express.json({ limit: "20kb" }));
 
     app.use("/api/public", PublicController);
+    app.use("/api/auth", sessao, AuthController);
+    app.use("/api/admin", sessao, AdminController);
 
     app.use(rotaNaoEncontrada);
     app.use(tratarErros);
