@@ -4,6 +4,7 @@ import cors from "cors";
 import { env } from "./Config/env.js";
 import { exigirHttps, registrarRequisicao } from "./Middleware/seguranca.js";
 import { rotaNaoEncontrada, tratarErros } from "./Middleware/erros.js";
+import PublicController from "./Controller/PublicController.js";
 
 export function criarApp() {
     const app = express();
@@ -24,6 +25,8 @@ export function criarApp() {
         exposedHeaders: ["X-CSRF-Token", "Content-Disposition"],
     }));
     app.use(express.json({ limit: "20kb" }));
+
+    app.use("/api/public", PublicController);
 
     app.use(rotaNaoEncontrada);
     app.use(tratarErros);
