@@ -1,14 +1,8 @@
-class BadRequest extends Error {
-    constructor(message) {
-        super(message);
-        this.status = 400;
-        this.code = "BAD_REQUEST";
-        this.message = message;
-        this.response = {
-            status: this.status,
-            error: this.code,
-            message: this.message
-        }
+import AppError from "./AppError.js";
+
+class BadRequest extends AppError {
+    constructor(message = "Dados inválidos", fields) {
+        super(400, "VALIDATION_ERROR", message, fields);
     }
 }
 
