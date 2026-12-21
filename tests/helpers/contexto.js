@@ -74,7 +74,7 @@ export function criarCliente(baseUrl) {
         const tipo = res.headers.get("content-type") || "";
         let dados;
         if (tipo.includes("application/json")) dados = await res.json();
-        else if (tipo.startsWith("text/")) dados = await res.text();
+        else if (tipo.startsWith("text/") && !tipo.startsWith("text/csv")) dados = await res.text();
         else dados = Buffer.from(await res.arrayBuffer());
         return { status: res.status, headers: res.headers, body: dados };
     }
